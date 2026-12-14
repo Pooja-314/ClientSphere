@@ -1,0 +1,9 @@
+**/node_modules
+**/.next
+**/dist
+.pglite
+**/__pycache__
+**/.pytest_cache
+.git
+*.docx
+backups

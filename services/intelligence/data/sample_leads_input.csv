@@ -1,0 +1,6 @@
+first_name,last_name,email,phone,company_name,company_domain,job_title,source,estimated_value
+Elena,Rostova,elena.rostova@aethercloud.io,+1-415-555-0301,AetherCloud Inc,aethercloud.io,VP of Engineering,demo_request,185000
+Devon,Brooks,devon.brooks@finpulse.co,+1-212-555-0302,FinPulse,finpulse.co,CTO,referral,240000
+Elena,Rostova,ELENA.ROSTOVA@aethercloud.io,+1-415-555-0301,AetherCloud Inc,aethercloud.io,VP of Engineering,event,185000
+Samira,Al-Mansoor,samira@solarisgrid.eu,+49-30-555-0310,SolarisGrid,solarisgrid.eu,Director of Operations,inbound_enterprise,110000
+,MissingName,bad-email-format,123,BrokenCo,broken.co,Analyst,website,-500

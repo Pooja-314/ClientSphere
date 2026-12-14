@@ -1,0 +1,17 @@
+{
+  "name": "clientsphere",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ClientSphere - Enterprise CRM, Sales Pipeline & Workflow Automation Platform",
+  "scripts": {
+    "dev:api": "npm --prefix apps/api run dev",
+    "dev:web": "npm --prefix apps/web run dev",
+    "build:api": "npm --prefix apps/api run build",
+    "build:web": "npm --prefix apps/web run build",
+    "test:api": "npm --prefix apps/api test",
+    "test:web": "npm --prefix apps/web test",
+    "eval:ai": "npm --prefix apps/api run eval:ai",
+    "lint:api": "npm --prefix apps/api run typecheck",
+    "lint:web": "npm --prefix apps/web run typecheck"
+  }
+}

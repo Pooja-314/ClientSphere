@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "1.0.0",
+  "protocol": "mcp-compatible",
+  "owner": "ai-platform-team",
+  "tools": [
+    {
+      "name": "search_authorized_leads",
+      "mode": "read",
+      "requiresApproval": false,
+      "requiredPermission": "leads:read",
+      "timeoutMs": 5000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "minScore": { "type": "number", "minimum": 0, "maximum": 100 },
+          "limit": { "type": "number", "minimum": 1, "maximum": 20 }
+        }
+      }
+    },
+    {
+      "name": "get_opportunity_summary",
+      "mode": "read",
+      "requiresApproval": false,
+      "requiredPermission": "opportunities:read",
+      "timeoutMs": 5000,
+      "inputSchema": {
+        "type": "object",
+        "required": ["opportunityId"],
+        "properties": { "opportunityId": { "type": "string", "format": "uuid" } }
+      }
+    },
+    {
+      "name": "create_followup_task",
+      "mode": "write",
+      "requiresApproval": true,
+      "requiredPermission": "activities:write",
+      "idempotent": true,
+      "timeoutMs": 5000,
+      "inputSchema": {
+        "type": "object",
+        "required": ["leadId", "subject", "priority"],
+        "properties": {
+          "leadId": { "type": "string", "format": "uuid" },
+          "subject": { "type": "string", "maxLength": 255 },
+          "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
+          "dueInHours": { "type": "number", "minimum": 1, "maximum": 168 }
+        }
+      }
+    },
+    {
+      "name": "draft_sandbox_email",
+      "mode": "write",
+      "requiresApproval": true,
+      "requiredPermission": "activities:write",
+      "idempotent": true,
+      "timeoutMs": 5000,
+      "inputSchema": {
+        "type": "object",
+        "required": ["toEmail", "subject", "bodyText"],
+        "properties": {
+          "toEmail": { "type": "string", "format": "email" },
+          "subject": { "type": "string", "maxLength": 255 },
+          "bodyText": { "type": "string", "maxLength": 5000 }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "info": {
+    "name": "ClientSphere Enterprise CRM API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api/v1" },
+    { "key": "accessToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth - Login (Acme Admin)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": { "mode": "raw", "raw": "{\"email\":\"admin@acme.clientsphere.demo\",\"password\":\"Password123!\"}" }
+      }
+    },
+    {
+      "name": "Dashboard KPIs",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/analytics/dashboard"
+      }
+    },
+    {
+      "name": "Leads - List",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/leads"
+      }
+    },
+    {
+      "name": "Opportunities - Kanban Board",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/opportunities/kanban"
+      }
+    },
+    {
+      "name": "AI - Grounded Sales Assistant",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/ai/assistant",
+        "body": { "mode": "raw", "raw": "{\"question\":\"Show me high-value opportunities in the pipeline\"}" }
+      }
+    },
+    {
+      "name": "AI - Launch Stateful Follow-up Agent",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/ai/agents/followup-plan",
+        "body": { "mode": "raw", "raw": "{\"goal\":\"Prepare follow-ups for high-priority leads\",\"minScore\":60}" }
+      }
+    }
+  ]
+}

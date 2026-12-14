@@ -1,0 +1,55 @@
+name: ClientSphere CI/CD & AI Quality Gates
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  api-and-ai-gates:
+    name: Express API, DB, Security & Deterministic AI Eval
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm --prefix apps/api install
+      - run: npm --prefix apps/api run typecheck
+      - run: npm --prefix apps/api test
+      - name: Run Deterministic AI Golden Evaluation Gate
+        run: npm --prefix apps/api run eval:ai
+
+  web-gates:
+    name: Next.js Frontend Typecheck, Tests & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm --prefix apps/web install
+      - run: npm --prefix apps/web run typecheck
+      - run: npm --prefix apps/web test
+      - run: npm --prefix apps/web run build
+
+  intelligence-gates:
+    name: FastAPI Lead Processing & Sales Intelligence Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r services/intelligence/requirements.txt
+      - working-directory: services/intelligence
+        run: pytest -v
+
+  docker-build-verify:
+    name: Container Build Verification
+    needs: [api-and-ai-gates, web-gates, intelligence-gates]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build

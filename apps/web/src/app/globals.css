@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-surface: #f8fafc;
+  --bg-card: #ffffff;
+  --text-primary: #0f172a;
+}
+
+.dark {
+  --bg-surface: #0b1120;
+  --bg-card: #111827;
+  --text-primary: #f1f5f9;
+}
+
+body {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}

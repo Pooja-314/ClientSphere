@@ -1,0 +1,103 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: clientsphere-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-clientsphere}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-clientsphere_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-clientsphere}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-clientsphere} -d ${POSTGRES_DB:-clientsphere}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - clientsphere-internal
+
+  redis:
+    image: redis:7-alpine
+    container_name: clientsphere-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - clientsphere-internal
+
+  intelligence:
+    build:
+      context: .
+      dockerfile: services/intelligence/Dockerfile
+    container_name: clientsphere-intelligence
+    ports:
+      - "${INTELLIGENCE_HOST_PORT:-8000}:8000"
+    networks:
+      - clientsphere-internal
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: clientsphere-api
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      API_PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-clientsphere}:${POSTGRES_PASSWORD:-clientsphere_dev_password}@postgres:5432/${POSTGRES_DB:-clientsphere}
+      REDIS_URL: redis://redis:6379
+      INTELLIGENCE_SERVICE_URL: http://intelligence:8000
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000,http://localhost:3006}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-access-secret-32-chars}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-refresh-secret-32-chars}
+      AI_ENABLED: ${AI_ENABLED:-true}
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      intelligence:
+        condition: service_started
+    ports:
+      - "${API_HOST_PORT:-4000}:4000"
+    networks:
+      - clientsphere-internal
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+    container_name: clientsphere-web
+    depends_on:
+      - api
+    ports:
+      - "${WEB_HOST_PORT:-3000}:3000"
+    networks:
+      - clientsphere-internal
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+volumes:
+  pgdata:
+  redisdata:
+
+networks:
+  clientsphere-internal:
+    driver: bridge

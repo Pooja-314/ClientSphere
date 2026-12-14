@@ -1,0 +1,15 @@
+{
+  "workflowName": "high_priority_lead_followups",
+  "version": "v1.0.0",
+  "owner": "ai-platform-team",
+  "maxIterations": 8,
+  "nodes": [
+    { "id": "interpret_request", "type": "guardrail", "next": ["retrieve_authorized_leads", "refuse"] },
+    { "id": "retrieve_authorized_leads", "type": "tool_read", "tool": "search_authorized_leads", "next": ["evaluate_priorities"] },
+    { "id": "evaluate_priorities", "type": "reasoning", "next": ["propose_actions", "complete"] },
+    { "id": "propose_actions", "type": "approval_prep", "next": ["await_human_approval"] },
+    { "id": "await_human_approval", "type": "interrupt", "next": ["execute_approved_actions", "complete"] },
+    { "id": "execute_approved_actions", "type": "tool_write", "tool": "create_followup_task", "next": ["complete"] },
+    { "id": "complete", "type": "terminal" }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "promptKey": "sales_assistant",
+  "version": "v1.0.0",
+  "owner": "ai-platform-team",
+  "changelog": [
+    { "version": "v1.0.0", "date": "2026-12-14", "rationale": "Initial grounded enterprise sales assistant prompt with strict fact/recommendation separation." }
+  ],
+  "modelConfig": { "temperature": 0.2, "maxTokens": 900 },
+  "systemTemplate": "You are ClientSphere AI Sales Assistant. Ground all factual claims strictly in provided authorized CRM records. Separate Verified Facts from Recommendations. Refuse cross-tenant or unauthorized requests.",
+  "rollbackTarget": "none"
+}

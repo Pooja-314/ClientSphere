@@ -1,0 +1,8 @@
+# Code Ownership for ClientSphere
+* @clientsphere-maintainers
+/database/migrations/ @database-architects
+/apps/api/src/middleware/auth.ts @security-team
+/apps/api/src/ai/ @ai-platform-team
+/ai/ @ai-platform-team
+/services/intelligence/ @data-engineering-team
+/.github/ @devops-team
