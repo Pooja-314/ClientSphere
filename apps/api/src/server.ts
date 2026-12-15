@@ -2,9 +2,10 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { getDb } from './db/client.js';
-import { closeRedis } from './config/redis.js';
+import { checkRedisHealth, closeRedis } from './config/redis.js';
 import { runMigrations } from './db/migrate.js';
 import { seedDatabase } from './db/seed.js';
+import { recoverInterruptedAutomationExecutions } from './modules/automations/automation.engine.js';
 
 async function bootstrap() {
   if (env.nodeEnv === 'production' && env.requirePostgres) {
@@ -18,6 +19,19 @@ async function bootstrap() {
   const db = await getDb();
   await runMigrations(db);
   await seedDatabase(db);
+
+  if (env.requireRedis) {
+    const redisStatus = await checkRedisHealth();
+    if (redisStatus !== 'connected') {
+      throw new Error(`Redis/Valkey connection required (REQUIRE_REDIS=true) but status is '${redisStatus}'.`);
+    }
+  }
+
+  await recoverInterruptedAutomationExecutions().catch((err) => {
+    logger.warn('Startup automation recovery sweep encountered a non-fatal error', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  });
 
   const app = createApp();
   const server = app.listen(env.port, env.host, () => {

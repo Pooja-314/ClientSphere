@@ -16,6 +16,7 @@ export const env = {
   pgPoolMax: Number(process.env.PG_POOL_MAX || 8),
   pgConnectTimeoutMs: Number(process.env.PG_CONNECT_TIMEOUT_MS || 15000),
   redisUrl: process.env.REDIS_URL || 'memory',
+  requireRedis: process.env.REQUIRE_REDIS === 'true',
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET || 'clientsphere-dev-access-secret-change-in-prod-32chars',
   jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || 'clientsphere-dev-refresh-secret-change-in-prod-32chars',
   jwtAccessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',

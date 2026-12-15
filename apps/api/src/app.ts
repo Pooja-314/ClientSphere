@@ -67,6 +67,9 @@ export function createApp() {
       const db = await getDb();
       await db.query('SELECT 1');
       const redis = await checkRedisHealth();
+      if (env.requireRedis && redis !== 'connected') {
+        return res.status(503).json({ status: 'not_ready', database: db.mode, redis });
+      }
       res.json({ status: 'ready', database: db.mode, redis });
     } catch {
       res.status(503).json({ status: 'not_ready' });

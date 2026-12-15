@@ -16,6 +16,8 @@ services:
         value: production
       - key: REQUIRE_POSTGRES
         value: "true"
+      - key: REQUIRE_REDIS
+        value: "true"
       - key: PG_POOL_MAX
         value: "8"
       - key: PG_CONNECT_TIMEOUT_MS
@@ -37,7 +39,7 @@ services:
       - key: DATABASE_URL
         sync: false # Set to Neon Free PostgreSQL pooled URI (?sslmode=require)
       - key: REDIS_URL
-        sync: false # Set to Upstash Free Redis TLS URI (rediss://...)
+        sync: false # Set to Render Key Value internal URL (redis://...) or Upstash TLS URL (rediss://...)
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: JWT_REFRESH_SECRET

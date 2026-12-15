@@ -316,3 +316,67 @@ async function runSingleAction(
       return { ignored: true };
   }
 }
+
+/**
+ * Minimal, idempotent PostgreSQL-backed recovery for automation executions interrupted
+ * by container or Render Valkey restarts. Only touches rows in 'queued' or 'retrying'
+ * with remaining attempts; completed/failed/skipped rows are never re-run.
+ */
+export async function recoverInterruptedAutomationExecutions(): Promise<{
+  recovered: number;
+  failed: number;
+}> {
+  const db = await getDb();
+  const stuck = await db.query<{
+    id: string;
+    organization_id: string;
+    rule_id: string;
+    entity_type: AutomationEvent['entityType'];
+    entity_id: string;
+    depth: number;
+    trigger_type: AutomationTriggerType;
+    actions: AutomationAction[];
+  }>(
+    `SELECT ae.id, ae.organization_id, ae.rule_id, ae.entity_type, ae.entity_id, ae.depth,
+            ar.trigger_type, ar.actions
+     FROM automation_executions ae
+     JOIN automation_rules ar ON ar.id = ae.rule_id
+     WHERE ae.status IN ('queued', 'retrying')
+       AND ae.attempt_count < ae.max_attempts
+       AND ar.is_active = TRUE
+     ORDER BY ae.created_at ASC
+     LIMIT 25`
+  );
+
+  let recovered = 0;
+  let failed = 0;
+
+  for (const row of stuck.rows) {
+    await executeActionsWithRetry(
+      row.id,
+      row.rule_id,
+      row.actions,
+      {
+        organizationId: row.organization_id,
+        triggerType: row.trigger_type,
+        entityType: row.entity_type || 'lead',
+        entityId: row.entity_id,
+        payload: {},
+        depth: row.depth,
+      },
+      row.depth
+    );
+
+    const check = await db.query<{ status: string }>(
+      'SELECT status FROM automation_executions WHERE id = $1',
+      [row.id]
+    );
+    if (check.rows[0]?.status === 'completed') recovered++;
+    else failed++;
+  }
+
+  if (stuck.rows.length > 0) {
+    logger.info('Completed PostgreSQL automation execution recovery sweep', { recovered, failed });
+  }
+  return { recovered, failed };
+}
