@@ -15,6 +15,8 @@ export default function ContactDetailPage() {
   const { toast } = useApp();
   const [companyId, setCompanyId] = useState('');
   const [role, setRole] = useState('Board Advisor');
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleInput, setTitleInput] = useState('');
 
   const { data, isLoading } = useQuery({ queryKey: ['contact', id], queryFn: () => apiFetch(`/contacts/${id}`) });
   const { data: companiesData } = useQuery({ queryKey: ['companies'], queryFn: () => apiFetch('/companies') });
@@ -24,24 +26,99 @@ export default function ContactDetailPage() {
     onSuccess: () => {
       toast('Company relationship added', 'success');
       qc.invalidateQueries({ queryKey: ['contact', id] });
+      qc.invalidateQueries({ queryKey: ['contacts'] });
+    },
+    onError: (e: Error) => toast(e.message, 'error'),
+  });
+
+  const updateTitleMut = useMutation({
+    mutationFn: (jobTitle: string) =>
+      apiFetch(`/contacts/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ jobTitle: jobTitle.trim() || null }),
+      }),
+    onSuccess: () => {
+      toast('Job title updated', 'success');
+      setEditingTitle(false);
+      qc.invalidateQueries({ queryKey: ['contact', id] });
+      qc.invalidateQueries({ queryKey: ['contacts'] });
     },
     onError: (e: Error) => toast(e.message, 'error'),
   });
 
   const c = data?.data;
+  const contactChannels = c ? [c.email, c.phone].filter(Boolean).join(' • ') : '';
 
   return (
     <AppShell title={c ? `Contact: ${c.first_name} ${c.last_name}` : 'Contact Profile'}>
       {isLoading || !c ? <LoadingSkeleton rows={5} /> : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
-              <h2 className="text-xl font-bold">{c.first_name} {c.last_name}</h2>
-              <p className="text-xs text-slate-500 mt-1">{c.job_title} • {c.email} • {c.phone}</p>
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-2">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-bold">{c.first_name} {c.last_name}</h2>
+                  {!editingTitle ? (
+                    <div className="mt-1 flex items-center gap-2 text-xs">
+                      {c.job_title ? (
+                        <span className="font-medium text-slate-700 dark:text-slate-200">{c.job_title}</span>
+                      ) : (
+                        <span className="italic text-slate-400">No title set</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTitleInput(c.job_title || '');
+                          setEditingTitle(true);
+                        }}
+                        className="text-[11px] font-semibold text-indigo-600 hover:underline"
+                      >
+                        Edit Job Title
+                      </button>
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        updateTitleMut.mutate(titleInput);
+                      }}
+                      className="mt-2 flex flex-wrap items-center gap-2"
+                    >
+                      <input
+                        aria-label="Job Title"
+                        placeholder="Job Title (e.g. VP Engineering)"
+                        value={titleInput}
+                        onChange={(e) => setTitleInput(e.target.value)}
+                        className="rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-1.5 text-xs w-64"
+                      />
+                      <button
+                        type="submit"
+                        disabled={updateTitleMut.isPending}
+                        className="rounded-xl bg-indigo-600 text-white px-3 py-1.5 text-xs font-semibold"
+                      >
+                        Save Title
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingTitle(false)}
+                        className="rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs"
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  )}
+                  {contactChannels && <p className="text-xs text-slate-500 mt-1">{contactChannels}</p>}
+                </div>
+              </div>
             </div>
 
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
-              <h3 className="text-sm font-bold">Associated Companies (Many-to-Many)</h3>
+              <div>
+                <h3 className="text-sm font-bold">Associated Companies (Many-to-Many)</h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Roles below are specific to each company relationship and independent of the contact&apos;s general job title.
+                </p>
+              </div>
               <div className="space-y-2">
                 {(data.companies || []).map((co: any) => (
                   <div key={co.id} className="flex items-center justify-between rounded-xl bg-slate-50 dark:bg-slate-800 px-4 py-3 text-xs">

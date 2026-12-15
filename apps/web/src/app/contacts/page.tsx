@@ -43,9 +43,10 @@ export default function ContactsPage() {
         </div>
 
         {showCreate && (
-          <form onSubmit={(e) => { e.preventDefault(); createMut.mutate(); }} className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-white dark:bg-slate-900 p-5 grid grid-cols-1 md:grid-cols-5 gap-3">
+          <form onSubmit={(e) => { e.preventDefault(); createMut.mutate(); }} className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-white dark:bg-slate-900 p-5 grid grid-cols-1 md:grid-cols-6 gap-3">
             <input required placeholder="First Name *" value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} className="rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-xs" />
             <input required placeholder="Last Name *" value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} className="rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-xs" />
+            <input placeholder="Job Title (e.g. VP Engineering)" value={form.jobTitle} onChange={(e) => setForm({ ...form, jobTitle: e.target.value })} className="rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-xs" />
             <input type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-xs" />
             <input placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-xs" />
             <button type="submit" className="rounded-xl bg-indigo-600 text-white px-4 py-2 text-xs font-semibold">Save Contact</button>
@@ -58,7 +59,7 @@ export default function ContactsPage() {
               <thead className="bg-slate-50 dark:bg-slate-800/50 text-left text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Contact</th>
-                  <th className="px-4 py-3">Title</th>
+                  <th className="px-4 py-3">Job Title</th>
                   <th className="px-4 py-3">Associated Companies (Many-to-Many)</th>
                   <th className="px-4 py-3">Phone</th>
                 </tr>
@@ -72,7 +73,13 @@ export default function ContactsPage() {
                       </Link>
                       <div className="text-slate-400">{c.email || '—'}</div>
                     </td>
-                    <td className="px-4 py-3">{c.job_title || '—'}</td>
+                    <td className="px-4 py-3">
+                      {c.job_title ? (
+                        <span>{c.job_title}</span>
+                      ) : (
+                        <span className="italic text-slate-400">No title set</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1.5">
                         {(c.companies || []).map((co: any) => (
