@@ -8,10 +8,13 @@ dotenv.config();
 
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
-  port: Number(process.env.API_PORT || 4000),
+  port: Number(process.env.PORT || process.env.API_PORT || 4000),
   host: process.env.API_HOST || '0.0.0.0',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:3000',
   databaseUrl: process.env.DATABASE_URL || 'pglite',
+  requirePostgres: process.env.REQUIRE_POSTGRES === 'true',
+  pgPoolMax: Number(process.env.PG_POOL_MAX || 8),
+  pgConnectTimeoutMs: Number(process.env.PG_CONNECT_TIMEOUT_MS || 15000),
   redisUrl: process.env.REDIS_URL || 'memory',
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET || 'clientsphere-dev-access-secret-change-in-prod-32chars',
   jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || 'clientsphere-dev-refresh-secret-change-in-prod-32chars',

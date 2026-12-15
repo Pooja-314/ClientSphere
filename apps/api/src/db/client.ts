@@ -108,22 +108,34 @@ export async function getDb(): Promise<DbClient> {
   if (dbInstance) return dbInstance;
 
   if (env.databaseUrl.startsWith('postgresql://') || env.databaseUrl.startsWith('postgres://')) {
+    const useSsl =
+      env.databaseUrl.includes('sslmode=require') ||
+      env.databaseUrl.includes('neon.tech') ||
+      process.env.PGSSLMODE === 'require';
+
     const pool = new Pool({
       connectionString: env.databaseUrl,
-      max: 20,
+      max: env.pgPoolMax,
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 5000,
+      connectionTimeoutMillis: env.pgConnectTimeoutMs,
+      ...(useSsl ? { ssl: { rejectUnauthorized: process.env.PG_SSL_REJECT_UNAUTHORIZED !== 'false' } } : {}),
     });
     try {
       await pool.query('SELECT 1');
-      logger.info('Connected to PostgreSQL database');
+      logger.info('Connected to PostgreSQL database', { ssl: useSsl, poolMax: env.pgPoolMax });
       dbInstance = new PgAdapter(pool);
       return dbInstance;
     } catch (err) {
+      await pool.end().catch(() => {});
+      if (env.requirePostgres) {
+        logger.error('PostgreSQL connection failed and REQUIRE_POSTGRES=true; refusing PGlite fallback', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+        throw err;
+      }
       logger.warn('PostgreSQL unreachable, falling back to local PGlite PostgreSQL engine', {
         error: err instanceof Error ? err.message : String(err),
       });
-      await pool.end().catch(() => {});
     }
   }
 

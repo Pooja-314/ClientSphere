@@ -203,4 +203,15 @@ describe('Phase 2 Audit: Resource-Level RBAC, Optimistic Locking, Consent & AI E
     expect(execRow.rows[0].status).toBe('completed');
     expect(execRow.rows[0].attempt_count).toBe(3);
   });
+
+  it('enforces strict CORS allowlist (blocks untrusted vercel lookalike origin) and reports redis in /ready', async () => {
+    const trusted = await request(app).get('/ready').set('Origin', 'http://localhost:3000');
+    expect(trusted.status).toBe(200);
+    expect(trusted.headers['access-control-allow-origin']).toBe('http://localhost:3000');
+    expect(trusted.body.redis).toBeDefined();
+
+    const attacker = await request(app).get('/health').set('Origin', 'https://evil-clientsphere-attacker.vercel.app');
+    expect(attacker.status).toBe(200);
+    expect(attacker.headers['access-control-allow-origin']).toBeUndefined();
+  });
 });

@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import swaggerUi from 'swagger-ui-express';
 import { env } from './config/env.js';
+import { checkRedisHealth } from './config/redis.js';
 import { correlationMiddleware } from './middleware/correlation.js';
 import { errorHandler } from './utils/errors.js';
 import { getDb } from './db/client.js';
@@ -23,11 +24,22 @@ import { openApiSpec } from './openapi/spec.js';
 
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
+
+  const allowedOrigins = env.corsOrigin
+    .split(',')
+    .map((o) => o.trim().replace(/\/$/, ''))
+    .filter(Boolean);
 
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use(
     cors({
-      origin: env.corsOrigin.split(',').map((o) => o.trim()),
+      origin: (origin, callback) => {
+        if (!origin) return callback(null, true);
+        const normalized = origin.replace(/\/$/, '');
+        if (allowedOrigins.includes(normalized)) return callback(null, true);
+        return callback(null, false);
+      },
       credentials: true,
     })
   );
@@ -54,7 +66,8 @@ export function createApp() {
     try {
       const db = await getDb();
       await db.query('SELECT 1');
-      res.json({ status: 'ready', database: db.mode });
+      const redis = await checkRedisHealth();
+      res.json({ status: 'ready', database: db.mode, redis });
     } catch {
       res.status(503).json({ status: 'not_ready' });
     }

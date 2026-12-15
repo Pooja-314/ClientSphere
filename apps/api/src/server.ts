@@ -2,10 +2,19 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { getDb } from './db/client.js';
+import { closeRedis } from './config/redis.js';
 import { runMigrations } from './db/migrate.js';
 import { seedDatabase } from './db/seed.js';
 
 async function bootstrap() {
+  if (env.nodeEnv === 'production' && env.requirePostgres) {
+    if (
+      env.jwtAccessSecret.includes('dev-access-secret') ||
+      env.jwtRefreshSecret.includes('dev-refresh-secret')
+    ) {
+      throw new Error('Refusing to start in production with default development JWT secrets.');
+    }
+  }
   const db = await getDb();
   await runMigrations(db);
   await seedDatabase(db);
@@ -22,6 +31,7 @@ async function bootstrap() {
   const shutdown = async (signal: string) => {
     logger.info(`Received ${signal}, shutting down gracefully...`);
     server.close(async () => {
+      await closeRedis().catch(() => {});
       await db.close().catch(() => {});
       process.exit(0);
     });
