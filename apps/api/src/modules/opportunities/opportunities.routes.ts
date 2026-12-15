@@ -286,6 +286,136 @@ opportunitiesRouter.get('/:id', requirePermission('opportunities:read'), async (
   }
 });
 
+// General Opportunity Edit (preserves Kanban PATCH /:id/stage untouched)
+const updateOppSchema = z.object({
+  name: z.string().min(2).max(200).optional(),
+  amount: z.number().min(0).optional(),
+  probability: z.number().int().min(0).max(100).optional(),
+  expectedCloseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected date in YYYY-MM-DD format').optional().nullable().or(z.literal('')),
+  stageId: z.string().uuid().optional(),
+  forecastCategory: z.enum(['omitted', 'pipeline', 'best_case', 'commit', 'closed']).optional(),
+  companyId: z.string().uuid().optional().nullable().or(z.literal('')),
+  primaryContactId: z.string().uuid().optional().nullable().or(z.literal('')),
+  competitorInfo: z.string().max(1000).optional().nullable(),
+  description: z.string().max(3000).optional().nullable(),
+  version: z.number().int().positive().optional(),
+});
+
+opportunitiesRouter.patch('/:id', requirePermission('opportunities:write'), async (req, res, next) => {
+  try {
+    const body = updateOppSchema.parse(req.body);
+    const db = await getDb();
+    const orgId = req.user!.organizationId;
+
+    const updated = await db.transaction(async (tx) => {
+      const visParams: unknown[] = [req.params.id, orgId];
+      const vis = buildVisibilityClause(req.user!, 'o', visParams, { allowOpportunityTeam: true });
+      const oppRes = await tx.query<Record<string, unknown>>(
+        `SELECT o.* FROM opportunities o WHERE o.id = $1 AND o.organization_id = $2 AND o.deleted_at IS NULL AND ${vis}`,
+        visParams
+      );
+      if (oppRes.rows.length === 0) throw new AppError(404, 'NOT_FOUND', 'Opportunity not found or access denied.');
+      const cur = oppRes.rows[0];
+
+      if (body.version !== undefined && Number(cur.version) !== body.version) {
+        throw new AppError(409, 'OPTIMISTIC_LOCK_CONFLICT', 'Opportunity was modified concurrently. Refresh and retry.');
+      }
+
+      // Validate associated company/contact belong to same organization if provided
+      const companyId = body.companyId !== undefined ? (body.companyId || null) : (cur.company_id as string | null);
+      if (companyId) {
+        const coCheck = await tx.query('SELECT id FROM companies WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL', [companyId, orgId]);
+        if (coCheck.rows.length === 0) throw new AppError(400, 'INVALID_COMPANY', 'Company not found in organization.');
+      }
+
+      const primaryContactId = body.primaryContactId !== undefined ? (body.primaryContactId || null) : (cur.primary_contact_id as string | null);
+      if (primaryContactId) {
+        const ctCheck = await tx.query('SELECT id FROM contacts WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL', [primaryContactId, orgId]);
+        if (ctCheck.rows.length === 0) throw new AppError(400, 'INVALID_CONTACT', 'Contact not found in organization.');
+      }
+
+      let stageId = cur.stage_id as string;
+      let status = cur.status as string;
+      let forecastCategory = body.forecastCategory ?? (cur.forecast_category as string);
+      let probability = body.probability ?? Number(cur.probability);
+      let actualCloseDate = cur.actual_close_date as string | null;
+      let stageChanged = false;
+
+      if (body.stageId && body.stageId !== cur.stage_id) {
+        const stageRes = await tx.query<{ id: string; stage_type: string; default_probability: number; pipeline_id: string }>(
+          'SELECT id, stage_type, default_probability, pipeline_id FROM pipeline_stages WHERE id = $1 AND organization_id = $2',
+          [body.stageId, orgId]
+        );
+        if (stageRes.rows.length === 0) throw new AppError(400, 'INVALID_STAGE', 'Target stage not found.');
+        const st = stageRes.rows[0];
+        if (st.pipeline_id !== cur.pipeline_id) {
+          throw new AppError(400, 'CROSS_PIPELINE_TRANSITION', 'Cannot move to a stage in a different pipeline.');
+        }
+        stageId = st.id;
+        status = st.stage_type === 'won' ? 'won' : st.stage_type === 'lost' ? 'lost' : 'open';
+        if (body.probability === undefined) probability = st.default_probability;
+        if (body.forecastCategory === undefined) {
+          forecastCategory = status === 'won' ? 'closed' : status === 'lost' ? 'omitted' : forecastCategory;
+        }
+        if (status !== 'open' && !actualCloseDate) {
+          actualCloseDate = new Date().toISOString().slice(0, 10);
+        }
+        stageChanged = true;
+      }
+
+      const name = body.name ? body.name.trim() : String(cur.name);
+      const amount = body.amount !== undefined ? body.amount : Number(cur.amount);
+      const expectedCloseDate =
+        body.expectedCloseDate !== undefined
+          ? (body.expectedCloseDate || null)
+          : (cur.expected_close_date as string | null);
+      const competitorInfo = body.competitorInfo !== undefined ? (body.competitorInfo || null) : (cur.competitor_info as string | null);
+      const description = body.description !== undefined ? (body.description || null) : (cur.description as string | null);
+
+      const u = await tx.query<Record<string, unknown>>(
+        `UPDATE opportunities SET
+           name = $1, amount = $2, probability = $3, expected_close_date = $4,
+           stage_id = $5, status = $6, forecast_category = $7, actual_close_date = $8,
+           company_id = $9, primary_contact_id = $10, competitor_info = $11, description = $12,
+           version = version + 1, updated_at = NOW()
+         WHERE id = $13 AND organization_id = $14
+         RETURNING *`,
+        [
+          name, amount, probability, expectedCloseDate,
+          stageId, status, forecastCategory, actualCloseDate,
+          companyId, primaryContactId, competitorInfo, description,
+          req.params.id, orgId,
+        ]
+      );
+
+      if (stageChanged) {
+        await tx.query(
+          `INSERT INTO opportunity_stage_history (organization_id, opportunity_id, from_stage_id, to_stage_id, changed_by, notes)
+           VALUES ($1,$2,$3,$4,$5,'Stage updated via Opportunity Edit')`,
+          [orgId, req.params.id, cur.stage_id, stageId, req.user!.userId]
+        );
+      }
+
+      return u.rows[0];
+    });
+
+    await recordAuditLog({
+      organizationId: orgId,
+      actorId: req.user!.userId,
+      actorRole: req.user!.roleCode,
+      action: 'opportunity.updated',
+      resourceType: 'opportunity',
+      resourceId: req.params.id,
+      correlationId: req.correlationId,
+      changes: body as Record<string, unknown>,
+    });
+
+    res.json({ data: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Controlled Stage Transition (Persists Kanban Drag-and-Drop & Stage History)
 opportunitiesRouter.patch('/:id/stage', requirePermission('opportunities:stage'), async (req, res, next) => {
   try {

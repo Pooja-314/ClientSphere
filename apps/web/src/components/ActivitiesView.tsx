@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppShell } from '@/components/AppShell';
 import { LoadingSkeleton, StatusBadge } from '@/components/UiPrimitives';
@@ -89,7 +90,24 @@ export function ActivitiesView({ title, defaultType }: { title: string; defaultT
                 {(data?.data || []).map((a: any) => (
                   <tr key={a.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                     <td className="px-4 py-3 uppercase font-bold text-[10px] text-indigo-600">{a.activity_type}</td>
-                    <td className="px-4 py-3 font-medium">{a.subject}</td>
+                    <td className="px-4 py-3 font-medium">
+                      <Link
+                        href={
+                          defaultType === 'task'
+                            ? `/tasks/${a.id}`
+                            : defaultType === 'call'
+                            ? `/calls/${a.id}`
+                            : defaultType === 'email'
+                            ? `/emails/${a.id}`
+                            : defaultType === 'meeting'
+                            ? `/calendar/${a.id}`
+                            : `/activities/${a.id}`
+                        }
+                        className="text-indigo-600 hover:underline font-semibold"
+                      >
+                        {a.subject}
+                      </Link>
+                    </td>
                     <td className="px-4 py-3"><StatusBadge status={a.priority} /></td>
                     <td className="px-4 py-3"><StatusBadge status={a.status} /></td>
                     <td className="px-4 py-3 text-slate-500">{a.due_at ? new Date(a.due_at).toLocaleDateString() : '—'}</td>
