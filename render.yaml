@@ -7,6 +7,7 @@ services:
     name: clientsphere-api
     runtime: docker
     plan: free
+    region: singapore
     dockerfilePath: ./Dockerfile.render
     dockerContext: .
     healthCheckPath: /health
